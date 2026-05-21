@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="PlantVisio AI — сканируйте домашние растения и получайте мгновенные профессиональные советы по уходу прямо из сети." />
+  <title>PlantVisio AI — Умный сканер растений</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- TensorFlow.js & MobileNet neural network for 100% free offline plant recognition -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.2.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.0"></script>
+</head>
+
+<body class="bg-forest min-h-screen text-slate-100 font-sans selection:bg-emerald-500/30 selection:text-emerald-300 overflow-x-hidden antialiased">
+
+  <!-- Background Orbs -->
+  <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+    <div class="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-emerald-950/20 blur-[120px] animate-pulse-slow"></div>
+    <div class="absolute bottom-[-10%] right-[-10%] w-[45vw] h-[45vw] rounded-full bg-green-900/10 blur-[100px] animate-pulse-slow" style="animation-delay: -3s;"></div>
+  </div>
+
+  <div class="relative z-10 min-h-screen flex flex-col justify-between">
+    
+    <!-- Navbar -->
+    <header class="w-full max-w-5xl mx-auto px-6 py-5 flex items-center justify-between border-b border-emerald-950/20 backdrop-blur-md sticky top-0 z-50">
+      <div class="flex items-center gap-3">
+        <!-- Logo -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-green-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 border border-emerald-400/20">
+          <svg class="w-6 h-6 text-emerald-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-display font-extrabold tracking-tight bg-gradient-to-r from-emerald-400 to-green-200 bg-clip-text text-transparent">PlantVisio AI</h1>
+          <p class="text-[10px] text-emerald-500/80 font-medium tracking-widest uppercase">Smart Scanner</p>
+        </div>
+      </div>
+
+      <!-- Settings Icon -->
+      <button id="settingsBtn" class="w-10 h-10 rounded-xl border border-emerald-950/50 bg-emerald-950/20 hover:bg-emerald-900/30 hover:border-emerald-500/40 text-emerald-400 flex items-center justify-center transition-all duration-300 cursor-pointer shadow-inner" title="Настройки API">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Main Workspace (Centered Unified Dashboard) -->
+    <main class="w-full max-w-5xl mx-auto px-6 py-12 flex-1 flex items-center justify-center">
+      
+      <!-- Unified Premium Glass Dashboard -->
+      <div id="dashboardCard" class="glass-card w-full p-8 md:p-10 rounded-3xl border border-emerald-950/60 bg-emerald-950/10 flex flex-col justify-center relative overflow-hidden transition-all duration-500 shadow-2xl">
+        
+        <!-- ---------------------------------------------------- -->
+        <!-- STATE 1: Empty / Upload & Simulator State -->
+        <!-- ---------------------------------------------------- -->
+        <div id="dashboardEmptyState" class="flex flex-col items-center text-center w-full gap-8 py-4 animate-fade-in">
+          
+          <!-- Icon & Title -->
+          <div class="flex flex-col items-center gap-3">
+            <div class="relative w-16 h-16 rounded-2xl bg-emerald-950/30 flex items-center justify-center border border-emerald-950 shadow-inner group">
+              <div class="absolute inset-0 rounded-2xl bg-emerald-500/5 blur-xl group-hover:bg-emerald-500/10 transition-all duration-500 animate-pulse-slow"></div>
+              <svg class="w-8 h-8 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a15 15 0 0 0-3.5 10c0 4.14 3.14 7.5 7 7.5s7-3.36 7-7.5A15 15 0 0 0 19 2z"/>
+                <path d="M5 22h14"/>
+                <path d="M12 12H5.1A5.9 5.9 0 0 0 5 14v1a7 7 0 0 0 7 7h0"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-2xl font-display font-extrabold text-emerald-100 tracking-tight">Какое растение перед вами?</h2>
+              <p class="text-xs text-emerald-500/80 mt-1.5 max-w-md mx-auto leading-relaxed">Загрузите фотографию комнатного цветка или протестируйте возможности с помощью встроенного ИИ-симулятора.</p>
+            </div>
+          </div>
+
+          <!-- Wide Drag & Drop Upload Zone -->
+          <div id="uploadZone" class="relative w-full max-w-2xl aspect-[16/8] rounded-2xl overflow-hidden border border-dashed border-emerald-500/20 hover:border-emerald-400/40 bg-slate-950/40 flex flex-col items-center justify-center group shadow-2xl transition-all duration-300 cursor-pointer">
+            <img id="imagePreview" class="absolute inset-0 w-full h-full object-cover hidden" alt="Превью" />
+            
+            <!-- Scanner Grid Overlay -->
+            <div id="scannerOverlay" class="absolute inset-0 pointer-events-none border border-emerald-500/20 hidden">
+              <!-- Grid lines -->
+              <div class="absolute inset-0 bg-scan-grid opacity-10"></div>
+              <!-- Corner brackets -->
+              <div class="absolute top-4 left-4 w-6 h-6 border-t-2 border-l-2 border-emerald-400"></div>
+              <div class="absolute top-4 right-4 w-6 h-6 border-t-2 border-r-2 border-emerald-400"></div>
+              <div class="absolute bottom-4 left-4 w-6 h-6 border-b-2 border-l-2 border-emerald-400"></div>
+              <div class="absolute bottom-4 right-4 w-6 h-6 border-b-2 border-r-2 border-emerald-400"></div>
+              <!-- Lasers -->
+              <div class="absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_15px_#10b981] animate-laser"></div>
+            </div>
+
+            <!-- Upload Placeholder -->
+            <div id="uploadPlaceholder" class="flex flex-col items-center text-center p-6 gap-3 z-10 transition-all duration-300">
+              <div class="w-12 h-12 rounded-full bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20 text-emerald-400 group-hover:scale-105 transition-all duration-300 shadow-[0_0_30px_rgba(16,185,129,0.05)]">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-emerald-200">Перетащите изображение растения сюда</p>
+                <p class="text-[11px] text-emerald-500/60 mt-0.5">или кликните для ручного выбора файла</p>
+              </div>
+            </div>
+            
+            <input type="file" id="fileInput" class="hidden" accept="image/*" />
+          </div>
+
+          <!-- Bottom Control Bar (Simulator Select & Scan Button) -->
+          <div class="w-full max-w-2xl flex flex-col sm:flex-row gap-3 pt-4 border-t border-emerald-950/30">
+            <div class="flex-1 text-left">
+              <select id="simulatorSelect" class="w-full bg-slate-950 border border-emerald-950/80 rounded-xl px-4 py-3 text-sm text-emerald-200 outline-none focus:border-emerald-500/40 transition-colors cursor-pointer">
+                <option value="">ИИ-Симулятор: выберите растение для теста...</option>
+                <option value="monstera">🌿 Монстера (Monstera deliciosa)</option>
+                <option value="ficus_benjamina">🌳 Фикус Бенджамина (Ficus benjamina)</option>
+                <option value="ficus_elastica">🍃 Фикус Каучуконосный (Ficus elastica)</option>
+                <option value="spathiphyllum">🌸 Спатифиллум (Spathiphyllum)</option>
+                <option value="zamioculcas">💰 Замиокулькас (Zamioculcas)</option>
+                <option value="sansevieria">🐍 Сансевьерия (Sansevieria)</option>
+                <option value="aloe">🧪 Алоэ Вера (Aloe vera)</option>
+                <option value="dracaena">🌴 Драцена Окаймлённая (Dracaena)</option>
+                <option value="chlorophytum">🌾 Хлорофитум Хохлатый</option>
+                <option value="crassula">🪙 Толстянка / Денежное дерево</option>
+                <option value="orchid">🌺 Орхидея Фаленопсис</option>
+                <option value="epipremnum">🌱 Эпипремнум Золотистый</option>
+                <option value="hedera">🍀 Плющ Обыкновенный</option>
+                <option value="calathea">🎨 Калатея</option>
+                <option value="fittonia">🕸️ Фиттония</option>
+              </select>
+            </div>
+            <button id="scanBtn" class="sm:px-8 py-3 rounded-xl bg-gradient-to-tr from-emerald-500 to-green-400 font-bold text-slate-950 text-sm cursor-pointer shadow-lg hover:shadow-emerald-500/20 active:scale-95 transition-all duration-300 whitespace-nowrap">
+              Начать анализ
+            </button>
+          </div>
+
+        </div>
+
+        <!-- ---------------------------------------------------- -->
+        <!-- STATE 2: Loading State (Scanning Animation) -->
+        <!-- ---------------------------------------------------- -->
+        <div id="careLoadingState" class="hidden flex flex-col items-center text-center max-w-xs mx-auto gap-6 py-12 animate-fade-in">
+          <!-- Loading Radar Spinner -->
+          <div class="relative w-24 h-24 flex items-center justify-center">
+            <svg class="absolute w-full h-full animate-spin-slow" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(34, 197, 94, 0.08)" stroke-width="3"/>
+              <circle cx="50" cy="50" r="45" fill="none" stroke="url(#loadingGrad)" stroke-width="4" stroke-dasharray="280" stroke-dashoffset="180" stroke-linecap="round"/>
+              <defs>
+                <linearGradient id="loadingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#22c55e"/>
+                  <stop offset="100%" stop-color="transparent"/>
+                </linearGradient>
+              </defs>
+            </svg>
+            <span id="scanPercent" class="text-xl font-display font-extrabold text-emerald-400">0%</span>
+          </div>
+          <div>
+            <p id="scanStatus" class="text-sm font-semibold tracking-wider uppercase text-emerald-400 animate-pulse">Инициализация ИИ...</p>
+            <p id="scanSub" class="text-xs text-emerald-500/70 mt-1">ИИ проводит глубокую сверку листьев</p>
+          </div>
+        </div>
+
+        <!-- ---------------------------------------------------- -->
+        <!-- STATE 3: Active Care Sheet Results (Split Desktop View) -->
+        <!-- ---------------------------------------------------- -->
+        <div id="careResultState" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-8 w-full animate-fade-up">
+          
+          <!-- Column 1: Plant Image Card (1/3 width) -->
+          <div class="lg:col-span-4 w-full flex flex-col gap-4">
+            <div class="relative w-full aspect-square rounded-2xl overflow-hidden border border-emerald-500/10 bg-slate-950 shadow-2xl group">
+              <!-- Grid pattern when simulator is empty -->
+              <div class="absolute inset-0 bg-scan-grid opacity-5"></div>
+              
+              <!-- Result Image Preview -->
+              <img id="resultImagePreview" class="w-full h-full object-cover" src="" alt="Сканированное растение" />
+              
+              <!-- Decorative dotted plant when no real photo is present -->
+              <div id="resultImagePlaceholder" class="absolute inset-0 flex flex-col items-center justify-center gap-3 hidden overflow-hidden">
+                <canvas id="dottedPlantCanvas" width="200" height="220" class="dotted-plant-canvas"></canvas>
+                <p class="text-[10px] font-semibold tracking-widest uppercase text-emerald-500/40">Нет изображения</p>
+              </div>
+            </div>
+
+            <!-- New Scan Reset Button -->
+            <button id="newScanBtn" class="w-full py-3 px-4 rounded-xl font-bold text-xs cursor-pointer border transition-all duration-300 border-emerald-500/30 bg-emerald-500/5 hover:bg-emerald-500/15 hover:border-emerald-400 text-emerald-300 shadow-inner flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"/>
+                <polyline points="1 20 1 14 7 14"/>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+              </svg>
+              Новое сканирование
+            </button>
+          </div>
+
+          <!-- Column 2: Tabbed Details (2/3 width) -->
+          <div class="lg:col-span-8 w-full flex flex-col gap-5">
+            
+            <!-- Result Header -->
+            <div class="flex flex-col sm:flex-row justify-between items-start gap-4 pb-5 border-b border-emerald-950/40">
+              <div>
+                <span id="plantLatin" class="text-xs font-semibold tracking-wider uppercase text-emerald-500/80 font-mono">Monstera deliciosa</span>
+                <h2 id="plantName" class="text-3xl font-display font-extrabold text-slate-100 mt-1">Монстера Деликатесная</h2>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="badgeToxicity" class="text-[10px] font-bold px-3 py-1.5 rounded-lg uppercase tracking-wider border border-rose-500/30 bg-rose-500/10 text-rose-400">Токсично</span>
+                <span id="badgeDifficulty" class="text-[10px] font-bold px-3 py-1.5 rounded-lg uppercase tracking-wider border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">Просто</span>
+              </div>
+            </div>
+
+            <!-- Tab Buttons -->
+            <nav class="flex gap-2 p-1 bg-slate-950/80 border border-emerald-950/60 rounded-xl overflow-x-auto no-scrollbar scroll-smooth">
+              <button data-tab="info" class="tab-btn active px-4 py-2 text-xs font-bold rounded-lg cursor-pointer transition-all duration-300 whitespace-nowrap">🌿 Общее</button>
+              <button data-tab="water" class="tab-btn px-4 py-2 text-xs font-bold rounded-lg cursor-pointer transition-all duration-300 whitespace-nowrap">💧 Полив</button>
+              <button data-tab="light" class="tab-btn px-4 py-2 text-xs font-bold rounded-lg cursor-pointer transition-all duration-300 whitespace-nowrap">☀️ Свет</button>
+              <button data-tab="soil" class="tab-btn px-4 py-2 text-xs font-bold rounded-lg cursor-pointer transition-all duration-300 whitespace-nowrap">🪴 Почва</button>
+              <button data-tab="safety" class="tab-btn px-4 py-2 text-xs font-bold rounded-lg cursor-pointer transition-all duration-300 whitespace-nowrap">⚠️ Опасность</button>
+            </nav>
+
+            <!-- Tab Content Pane -->
+            <div id="tabContent" class="text-slate-300 leading-relaxed text-sm min-h-[220px] transition-all duration-300">
+              <!-- Dynamic content injected here -->
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full max-w-5xl mx-auto px-6 py-6 border-t border-emerald-950/20 text-center text-xs text-emerald-600/70 font-medium">
+      <p>&copy; 2026 PlantVisio AI. Дизайн и разработка специально для Ziya. Все права защищены.</p>
+    </footer>
+
+  </div>
+
+  <!-- Settings Modal (Pl@ntNet API setup) -->
+  <div id="settingsModal" class="fixed inset-0 z-50 flex items-center justify-center p-6 bg-slate-950/80 backdrop-blur-md opacity-0 pointer-events-none transition-all duration-300">
+    <div class="glass-card max-w-md w-full p-6 rounded-3xl border border-emerald-500/20 bg-emerald-950/20 shadow-2xl relative overflow-hidden transform scale-95 transition-all duration-300">
+      
+      <!-- Close Button -->
+      <button id="closeModalBtn" class="absolute top-4 right-4 w-8 h-8 rounded-lg bg-emerald-950/60 border border-emerald-950 text-emerald-400/80 hover:text-emerald-300 flex items-center justify-center cursor-pointer transition-all">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+
+      <h3 class="text-xl font-display font-bold text-slate-100 flex items-center gap-2">
+        <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        Настройки Pl@ntNet API
+      </h3>
+      
+      <p class="text-xs text-emerald-500/80 mt-2 leading-relaxed">
+        Для точного автоматического распознавания любых растений в мире, добавьте свой персональный бесплатный API-ключ от профессиональной сети ботаников Pl@ntNet.
+      </p>
+
+      <!-- Form field -->
+      <div class="mt-4">
+        <label class="block text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1.5">Ваш API Ключ:</label>
+        <input type="password" id="apiKeyInput" placeholder="Введите ваш api-key..." class="w-full bg-slate-950 border border-emerald-950 rounded-xl px-4 py-3 text-sm text-slate-200 placeholder-emerald-800/50 outline-none focus:border-emerald-500/40 transition-colors" />
+      </div>
+
+      <!-- Theme Selection -->
+      <div class="mt-5 border-t border-emerald-950/30 pt-4">
+        <label class="block text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-2.5">Тема оформления:</label>
+        <div class="grid grid-cols-2 gap-3">
+          <!-- Dark Option -->
+          <div id="themeDarkOpt" class="theme-card active p-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 flex items-center gap-2.5 cursor-pointer hover:border-emerald-400/50 transition-all select-none">
+            <div class="w-6 h-6 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-xs font-bold text-slate-200">Темная</p>
+              <p class="text-[9px] text-emerald-500/60">Для ночного ухода</p>
+            </div>
+          </div>
+
+          <!-- Light Option -->
+          <div id="themeLightOpt" class="theme-card p-3 rounded-xl border border-emerald-950/80 bg-slate-950/20 flex items-center gap-2.5 cursor-pointer hover:border-emerald-400/50 transition-all select-none">
+            <div class="w-6 h-6 rounded-lg bg-emerald-500/5 flex items-center justify-center text-emerald-500">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="5"/>
+                <line x1="12" y1="1" x2="12" y2="3"/>
+                <line x1="12" y1="21" x2="12" y2="23"/>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="1" y1="12" x2="3" y2="12"/>
+                <line x1="21" y1="12" x2="23" y2="12"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-xs font-bold text-slate-400">Светлая</p>
+              <p class="text-[9px] text-emerald-500/60">Яркая и свежая</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Helper link -->
+      <div class="mt-4 text-[11px] text-emerald-500/60">
+        Нет ключа? Зарегистрируйтесь бесплатно на <a href="https://my.api.plantnet.org/" target="_blank" class="text-emerald-400 underline hover:text-emerald-300 transition-colors">my.api.plantnet.org</a> и получите его за 1 минуту.
+      </div>
+
+      <!-- Action buttons -->
+      <div class="mt-6 flex justify-end gap-3">
+        <button id="cancelSettingsBtn" class="px-4 py-2 rounded-xl text-xs font-semibold border border-emerald-950 text-emerald-500/70 hover:text-emerald-400 cursor-pointer">Отмена</button>
+        <button id="saveSettingsBtn" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-tr from-emerald-500 to-green-400 text-slate-950 cursor-pointer hover:shadow-lg hover:shadow-emerald-500/10">Сохранить</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Hidden canvas for photo capturing -->
+  <canvas id="photoCanvas" class="hidden"></canvas>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+
+</html>
